@@ -30,9 +30,15 @@ jobs:
       - run: uv run --frozen ruff check .
       # 합성 RFP 파일 24~28 (add-eval-demo): 합성 RFP·재현 채점 테스트가 건너뛰지 않고 돈다. 커밋하지 않는 파일
       - run: for s in evaluative deviation collaboration risk switch; do .venv/bin/python "../generate_${s}_rfp.py"; done
-      - run: uv run --frozen pytest
+      # 커버리지(coverage.xml)는 아래 sonarqube 작업이 SonarQube Cloud로 넘긴다.
+      # 위 uv sync로 만든 환경을 그대로 써서 uv run이 다시 설치(빌드)하지 않게 한다 (SonarQube S8541)
+      - run: .venv/bin/python -m pytest --cov=rfp_agent --cov-report=xml:coverage.xml
         env:
           TEST_DATABASE_URL: postgresql://rfp:rfp@localhost:5432/rfp_test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-backend
+          path: backend/coverage.xml
 
   frontend:
     runs-on: ubuntu-latest
@@ -48,8 +54,15 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
-      # 화면 계산 로직 단위 테스트 (Vitest, src/**/*.test.ts)
-      - run: npm test
+      # 화면 계산 로직 단위 테스트 (Vitest, src/**/*.test.ts). 커버리지(lcov)는 sonarqube 작업이 넘긴다.
+      # lcov의 파일 경로(src/…)를 저장소 기준(frontend/src/…)으로 바꿔야 SonarQube가 파일을 찾는다
+      - run: |
+          npm test -- --coverage --coverage.reporter=lcov
+          sed -i 's#^SF:src/#SF:frontend/src/#' coverage/lcov.info
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-frontend
+          path: frontend/coverage/lcov.info
       # 화면 타입(src/api.gen.ts)이 응답 스키마(openapi.json)와 같은지. openapi.json은 backend pytest가 대조한다
       - run: npm run check:api
       # 추적표(docs/추적표.md)가 지금 스펙·테스트와 같은지, 추적 도구 테스트 (add-spec-trace)
@@ -171,12 +184,22 @@ jobs:
 
   # 코드 품질 (SonarQube Cloud CI 분석). 설정은 저장소 맨 위 sonar-project.properties,
   # 토큰은 저장소 Secret SONAR_TOKEN. 자동 분석을 켜 둔 동안에는 이 작업이 실패한다
+  # 백엔드·화면 시험이 끝난 뒤 그 커버리지 보고서를 받아 함께 넘긴다
   sonarqube:
+    needs: [backend, frontend]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # 새 코드·책임자(blame) 판단에 전체 기록이 필요
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-backend
+          path: backend
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-frontend
+          path: frontend/coverage
       - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
