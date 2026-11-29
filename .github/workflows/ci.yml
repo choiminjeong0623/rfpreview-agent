@@ -168,3 +168,15 @@ jobs:
         uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7  # v2.3.9
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # 코드 품질 (SonarQube Cloud CI 분석). 설정은 저장소 맨 위 sonar-project.properties,
+  # 토큰은 저장소 Secret SONAR_TOKEN. 자동 분석을 켜 둔 동안에는 이 작업이 실패한다
+  sonarqube:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # 새 코드·책임자(blame) 판단에 전체 기록이 필요
+      - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
