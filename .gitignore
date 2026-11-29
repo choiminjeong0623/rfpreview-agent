@@ -18,6 +18,11 @@ frontend/playwright-report/
 frontend/compare-out/
 frontend/e2e/.auth/
 
+# 커버리지 보고서 (CI가 만들어 SonarQube Cloud로 넘김)
+frontend/coverage/
+backend/coverage.xml
+backend/.coverage
+
 # 고객 RFP 문장이 든 실험 정답지·결과 (클렌징본이라도 저장소에 올리지 않음)
 experiments/model_compare/정답지_*.csv
 experiments/model_compare/results/type_details.csv
